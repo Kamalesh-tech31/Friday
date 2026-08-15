@@ -1,0 +1,3 @@
+"""
+Jarvis exceptions module.
+"""

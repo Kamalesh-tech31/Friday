@@ -30,3 +30,12 @@ Thumbs.db
 # Local data
 data/local/src\jarvis.egg-info\
 src/jarvis.egg-info/
+
+# Credentials and OAuth tokens (NEVER commit)
+~/.jarvis/
+.jarvis/
+credentials_gmail.json
+oauth_credentials.json
+oauth_client_config.json
+tokens/
+

@@ -14,6 +14,11 @@ def test_mother_workflow():
         "plan": None,
         "planning_status": "pending",
         "planning_errors": [],
+        "execution_status": "pending",
+        "current_step_id": None,
+        "route": None,
+        "tool_result": None,
+        "execution_errors": [],
     }
 
     result = graph.invoke(initial_state)
@@ -24,11 +29,19 @@ def test_mother_workflow():
     assert result["plan"].intent == "general_request"
     assert result["planning_status"] == "generated"
     assert result["planning_errors"] == []
-    assert result["response"] == (
-        "Mother received: Prepare my work for tomorrow."
-    )
+    # Response now comes from tool execution, not Mother
+    assert result["response"] is not None
+    assert len(result["response"]) > 0
     assert result["status"] == "completed"
     assert result["errors"] == []
+    # Verify execution completed successfully with tool execution
+    assert result["execution_status"] == "completed"
+    assert result["current_step_id"] == "step_1"
+    assert result["route"] is not None
+    assert result["route"].target == "mock_general"
+    assert result["tool_result"] is not None
+    assert result["tool_result"].success is True
+    assert result["tool_result"].tool_name == "mock_general"
 
 
 def test_mother_workflow_empty_request():
@@ -43,6 +56,11 @@ def test_mother_workflow_empty_request():
         "plan": None,
         "planning_status": "pending",
         "planning_errors": [],
+        "execution_status": "pending",
+        "current_step_id": None,
+        "route": None,
+        "tool_result": None,
+        "execution_errors": [],
     }
 
     result = graph.invoke(initial_state)
@@ -55,3 +73,6 @@ def test_mother_workflow_empty_request():
     assert result["response"] == ""
     assert result["status"] == "failed"
     assert result["errors"] == ["Request is empty."]
+    # Execution should not have run due to planning failure
+    assert result["execution_status"] == "pending"
+    assert result["tool_result"] is None

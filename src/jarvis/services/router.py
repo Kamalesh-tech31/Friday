@@ -36,6 +36,15 @@ def route_step(step: PlanStep) -> RouteDecision:
         )
 
     if step_type == "information":
+        # Email reading capability
+        if kind == "email_read":
+            return RouteDecision(
+                kind="tool",
+                target="read_emails",
+                reason="matched email reading capability",
+            )
+
+        # Default information tool
         return RouteDecision(
             kind="tool",
             target="mock_information",

@@ -25,9 +25,19 @@ class Settings(BaseSettings):
     # LLM
     llm_api_key: str = Field(default="")
 
-    # Google / Gmail
-    google_client_id: str = Field(default="")
-    google_client_secret: str = Field(default="")
+    # Gmail configuration
+    gmail_enabled: bool = Field(
+        default=False,
+        description="Enable Gmail service integration"
+    )
+    gmail_credentials_path: str = Field(
+        default="~/.jarvis/gmail_credentials.json",
+        description="Path to Gmail OAuth2 user credentials/token cache file"
+    )
+    gmail_oauth_client_config: str = Field(
+        default="~/.jarvis/oauth_client_config.json",
+        description="Path to Google OAuth2 client configuration file (client ID/secret)"
+    )
 
 
 @lru_cache
