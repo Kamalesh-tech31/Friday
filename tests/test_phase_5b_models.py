@@ -283,10 +283,10 @@ class TestDeadlineInfo:
 class TestDeadlineDetectorPlaceholder:
     """Verify DeadlineDetector is interface-only (no actual detection)."""
 
-    def test_deadline_detector_detect_returns_not_detected(self):
-        """DeadlineDetector.detect() always returns detected=False (placeholder)."""
+    def test_deadline_detector_detect_with_action_keyword(self):
+        """DeadlineDetector.detect() finds deadline when action keyword present."""
         detector = DeadlineDetector()
-        now = datetime.now()
+        now = datetime(2026, 8, 16, 10, 0, 0)
         context = PriorityContext(now=now)
 
         result = detector.detect(
@@ -295,8 +295,10 @@ class TestDeadlineDetectorPlaceholder:
             context=context,
         )
 
-        assert result.detected is False
-        assert result.deadline_at is None
+        # Now that DeadlineDetector is implemented, it should find the deadline
+        assert result.detected is True
+        assert result.deadline_at is not None
+        assert result.keyword == "action required"
 
     def test_deadline_detector_detect_in_window_returns_none(self):
         """DeadlineDetector.detect_in_window() returns None (placeholder)."""

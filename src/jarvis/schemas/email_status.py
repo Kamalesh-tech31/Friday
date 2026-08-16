@@ -16,4 +16,6 @@ class EmailStatus(BaseModel):
     resolved_at: Optional[datetime] = None
     seen_count: int = 1
     escalated_at: Optional[datetime] = None
+    escalation_reason: Optional[str] = None
+    days_unresolved: Optional[int] = None
     baseline_priority_at_creation: Optional[str] = None

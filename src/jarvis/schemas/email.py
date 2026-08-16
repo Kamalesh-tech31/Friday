@@ -3,6 +3,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from jarvis.schemas.deadline import DeadlineInfo
+
 
 class Email(BaseModel):
     """Normalized email model used by deterministic priority evaluation."""
@@ -34,3 +36,6 @@ class Email(BaseModel):
     confidence_factors: list[str] = []
     deadline_info: Optional["DeadlineInfo"] = None
     escalation_reason: Optional[str] = None
+
+
+Email.model_rebuild()

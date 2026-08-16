@@ -32,8 +32,8 @@ class OAuthFlowHelper:
     - Mother, Planner, Router, ExecutionEngine
     """
 
-    # Gmail read-only scope
-    GMAIL_READONLY_SCOPE = ["https://www.googleapis.com/auth/gmail.readonly"]
+    # Gmail modification scope required for removing the UNREAD label
+    GMAIL_READONLY_SCOPE = ["https://www.googleapis.com/auth/gmail.modify"]
 
     def __init__(
         self,

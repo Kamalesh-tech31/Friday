@@ -30,6 +30,7 @@ from jarvis.exceptions.service import (
     ValidationError,
     TimeoutError as JarvisTimeoutError,
 )
+from jarvis.schemas.sync_result import SyncResult
 from jarvis.services.provider.oauth_flow import OAuthFlowHelper
 
 
@@ -105,7 +106,7 @@ class GmailService:
             self._oauth_helper = OAuthFlowHelper(
                 oauth_client_config_path=oauth_config_path,
                 credentials_cache_path=credentials_path,
-                scopes=["https://www.googleapis.com/auth/gmail.readonly"],
+                scopes=["https://www.googleapis.com/auth/gmail.modify"],
             )
 
             # Get valid credentials (may trigger browser authorization)
@@ -220,6 +221,107 @@ class GmailService:
             raise JarvisTimeoutError(f"Gmail request timed out: {str(e)}") from e
         except Exception as e:
             raise ProviderError(f"Gmail retrieval failed: {str(e)}") from e
+
+    def mark_as_read(self, email_id: str) -> SyncResult:
+        """Mark a Gmail message as read by removing the UNREAD label.
+
+        This is intentionally a one-directional provider sync side effect used after a
+        user-approved Jarvis resolution. It does not alter Jarvis workflow state.
+        """
+        normalized_id = (email_id or "").strip()
+        if not normalized_id:
+            return SyncResult(
+                success=False,
+                provider="gmail",
+                email_id="unknown",
+                action="mark_as_read",
+                error_code="message_not_found",
+                message="Email identifier is required.",
+            )
+
+        if not self._authenticated:
+            try:
+                self.authenticate()
+            except Exception:
+                return SyncResult(
+                    success=False,
+                    provider="gmail",
+                    email_id=normalized_id,
+                    action="mark_as_read",
+                    error_code="authentication_failed",
+                    message="Authentication failed.",
+                )
+
+        try:
+            self._service.users().messages().modify(
+                userId="me",
+                id=normalized_id,
+                body={"removeLabelIds": ["UNREAD"]},
+            ).execute()
+            return SyncResult(
+                success=True,
+                provider="gmail",
+                email_id=normalized_id,
+                action="mark_as_read",
+                error_code=None,
+                message="Email marked as read in Gmail.",
+            )
+        except HttpError as e:
+            error_content = e.content.decode() if isinstance(e.content, bytes) else str(e.content)
+            lowered = error_content.lower()
+            if "permission" in lowered or "forbidden" in lowered or "insufficient" in lowered:
+                return SyncResult(
+                    success=False,
+                    provider="gmail",
+                    email_id=email_id,
+                    action="mark_as_read",
+                    error_code="permission_denied",
+                    message="Permission denied by Gmail.",
+                )
+            if "not found" in lowered or "message not found" in lowered or e.resp.status == 404:
+                return SyncResult(
+                    success=False,
+                    provider="gmail",
+                    email_id=email_id,
+                    action="mark_as_read",
+                    error_code="message_not_found",
+                    message="Gmail message was not found.",
+                )
+            if "invalid credentials" in lowered or 401 == e.resp.status:
+                return SyncResult(
+                    success=False,
+                    provider="gmail",
+                    email_id=email_id,
+                    action="mark_as_read",
+                    error_code="authentication_failed",
+                    message="Gmail authentication failed.",
+                )
+            return SyncResult(
+                success=False,
+                provider="gmail",
+                email_id=email_id,
+                action="mark_as_read",
+                error_code="provider_failure",
+                message="Gmail provider failed to update message state.",
+            )
+        except TimeoutError:
+            return SyncResult(
+                success=False,
+                provider="gmail",
+                email_id=email_id,
+                action="mark_as_read",
+                error_code="timeout",
+                message="Gmail request timed out.",
+            )
+        except Exception:
+            return SyncResult(
+                success=False,
+                provider="gmail",
+                email_id=email_id,
+                action="mark_as_read",
+                error_code="provider_failure",
+                message="Gmail provider failure.",
+            )
 
     def _get_message_details(self, message_id: str) -> Optional[dict[str, Any]]:
         """
