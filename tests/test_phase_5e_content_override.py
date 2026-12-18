@@ -14,10 +14,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from jarvis.schemas.deadline import DeadlineInfo, PriorityContext
-from jarvis.schemas.email import Email
-from jarvis.services.content_override import ContentOverride
-from jarvis.services.deadline_detector import DeadlineDetector
+from friday.schemas.deadline import DeadlineInfo, PriorityContext
+from friday.schemas.email import Email
+from friday.services.content_override import ContentOverride
+from friday.services.deadline_detector import DeadlineDetector
 
 # Resolve forward reference in Email model
 Email.model_rebuild()
@@ -885,6 +885,8 @@ class TestIntegrationWithNoiseAndBaseline:
         # It would try to promote, but in actual workflow Step 1 STOPS
         # This test confirms Step 3 behavior is independent
         # The workflow orchestration handles the STOP
+        assert result.priority == "CRITICAL"
+        assert result.override_reason is not None
 
     def test_step2_baseline_preserved_when_no_override(self):
         """Step 2 baseline preserved when Step 3 has no override"""

@@ -1,7 +1,7 @@
 import pytest
 
-from jarvis.schemas.plan import Plan, PlanStep
-from jarvis.services.planner import plan_request
+from friday.schemas.plan import Plan, PlanStep
+from friday.services.planner import plan_request
 
 
 def test_plan_request_information_request():

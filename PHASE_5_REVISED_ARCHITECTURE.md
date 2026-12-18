@@ -1061,7 +1061,7 @@ This is explicitly DEFERRED to Phase 5H Gmail sync design.
 ### Phase 5H: Gmail Sync Design (Design only, no implementation)
 1. Document (in comments): status_store.mark_resolved() flow
 2. Document: OAuth scope change strategy
-3. Document: bidirectional boundary ("Gmail opening ≠ JARVIS resolve")
+3. Document: bidirectional boundary ("Gmail opening ≠ FRIDAY resolve")
 4. NO IMPLEMENTATION: No tool changes, no scope requests, no Gmail mutations
 
 **Checkpoint:**

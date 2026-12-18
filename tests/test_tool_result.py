@@ -4,7 +4,7 @@ Tests for ToolResult schema.
 
 import pytest
 
-from jarvis.schemas.tool_result import ToolResult
+from friday.schemas.tool_result import ToolResult
 
 
 def test_tool_result_success():

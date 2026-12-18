@@ -15,10 +15,10 @@ from datetime import datetime
 
 import pytest
 
-from jarvis.config.settings import Settings
-from jarvis.schemas.deadline import DeadlineInfo
-from jarvis.schemas.email import Email
-from jarvis.services.sender_baseline import SenderBaseline
+from friday.config.settings import Settings
+from friday.schemas.deadline import DeadlineInfo
+from friday.schemas.email import Email
+from friday.services.sender_baseline import SenderBaseline
 
 # Resolve forward reference in Email model
 Email.model_rebuild()

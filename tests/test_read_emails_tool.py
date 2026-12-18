@@ -5,11 +5,11 @@ Tests for ReadEmailsTool with mocked Gmail service.
 import pytest
 from unittest.mock import MagicMock, patch
 
-from jarvis.config.settings import Settings
-from jarvis.schemas.tool_result import ToolResult
-from jarvis.services.email_priority import EmailPriorityService
-from jarvis.services.provider.gmail_service import GmailService
-from jarvis.tools.read_emails import ReadEmailsTool
+from friday.config.settings import Settings
+from friday.schemas.tool_result import ToolResult
+from friday.services.email_priority import EmailPriorityService
+from friday.services.provider.gmail_service import GmailService
+from friday.tools.read_emails import ReadEmailsTool
 
 
 class TestReadEmailsToolExecution:
@@ -18,12 +18,12 @@ class TestReadEmailsToolExecution:
     @pytest.fixture
     def tool(self):
         """Create ReadEmailsTool with mocked GmailService."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True
@@ -107,12 +107,12 @@ class TestReadEmailsToolErrors:
 
     def test_invalid_input_type_returns_error(self):
         """Non-dict input returns error ToolResult."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True
@@ -138,12 +138,12 @@ class TestReadEmailsToolErrors:
 
     def test_validation_error_returned_safely(self):
         """Service validation errors are caught."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True
@@ -163,12 +163,12 @@ class TestReadEmailsToolErrors:
 
     def test_unexpected_exception_handled_gracefully(self):
         """Unexpected exceptions are caught and returned as ToolResult."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True
@@ -194,12 +194,12 @@ class TestReadEmailsToolResultFormat:
 
     def test_success_result_has_message(self):
         """Successful ToolResult has a message."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True
@@ -221,12 +221,12 @@ class TestReadEmailsToolResultFormat:
 
     def test_error_result_has_message(self):
         """Error ToolResult has a message."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True
@@ -248,12 +248,12 @@ class TestReadEmailsToolResultFormat:
 
     def test_result_no_secrets_in_message(self):
         """Result message doesn't contain sensitive information."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True
@@ -281,12 +281,12 @@ class TestReadEmailsToolIntegration:
 
     def test_full_workflow_success(self):
         """Full workflow: request → GmailService → priority ranking → result."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 gmail_service = GmailService(settings)
                 gmail_service._authenticated = True

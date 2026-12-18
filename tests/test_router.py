@@ -4,8 +4,8 @@ Tests for the deterministic Router.
 
 import pytest
 
-from jarvis.schemas.plan import PlanStep
-from jarvis.services.router import route_step
+from friday.schemas.plan import PlanStep
+from friday.services.router import route_step
 
 
 def test_router_mock_action():

@@ -1307,7 +1307,7 @@ class StatusStore(ABC):
 ❌ Do NOT remove UNREAD label
 ❌ Do NOT request gmail.modify scope
 ❌ Do NOT expand OAuth permissions
-❌ Do NOT implement reverse sync (Gmail → JARVIS)
+❌ Do NOT implement reverse sync (Gmail → FRIDAY)
 ```
 
 ### 10.3 Phase 5H Design Placeholder

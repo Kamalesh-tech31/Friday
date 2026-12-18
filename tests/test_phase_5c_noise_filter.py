@@ -11,9 +11,9 @@ from datetime import datetime
 
 import pytest
 
-from jarvis.schemas.deadline import DeadlineInfo
-from jarvis.schemas.email import Email
-from jarvis.services.noise_filter import NoiseFilter
+from friday.schemas.deadline import DeadlineInfo
+from friday.schemas.email import Email
+from friday.services.noise_filter import NoiseFilter
 
 # Resolve forward reference in Email model
 Email.model_rebuild()

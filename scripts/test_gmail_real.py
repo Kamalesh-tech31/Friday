@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Manual real Gmail integration test for Jarvis.
+Manual real Gmail integration test for Friday.
 
 This script allows you to verify that real Gmail integration works correctly.
 It is NOT part of the automated pytest suite.
@@ -19,11 +19,11 @@ SETUP INSTRUCTIONS:
    - Download the credentials JSON
 
 3. Save the credentials:
-   - Create ~/.jarvis/ directory (if it doesn't exist)
-   - Save the downloaded JSON as ~/.jarvis/oauth_client_config.json
+   - Create ~/.friday/ directory (if it doesn't exist)
+   - Save the downloaded JSON as ~/.friday/oauth_client_config.json
 
 4. Configure environment:
-   - Set JARVIS_GMAIL_ENABLED=true in .env (optional, defaults to False)
+   - Set GMAIL_ENABLED=true in .env (optional, defaults to False)
 
 5. Run this script:
    - python scripts/test_gmail_real.py
@@ -32,7 +32,7 @@ EXPECTED BEHAVIOR:
 
 - If no cached credentials exist, your browser will open for authorization
 - You'll be redirected to Google login
-- Grant Jarvis permission to access Gmail (read-only)
+- Grant Friday permission to access Gmail (read-only)
 - The script will retrieve your real emails and display a summary
 - Credentials will be cached for future runs
 
@@ -58,19 +58,19 @@ import os
 import sys
 from pathlib import Path
 
-# Add src to path so we can import jarvis
+# Add src to path so we can import friday
 src_path = Path(__file__).parent.parent / "src"
 sys.path.insert(0, str(src_path))
 
-from jarvis.config.settings import Settings
-from jarvis.services.provider.gmail_service import GmailService
-from jarvis.services.email_priority import EmailPriorityService
+from friday.config.settings import Settings
+from friday.services.provider.gmail_service import GmailService
+from friday.services.email_priority import EmailPriorityService
 
 
 def main():
     """Run real Gmail integration test."""
     print("=" * 70)
-    print("JARVIS REAL GMAIL INTEGRATION TEST")
+    print("FRIDAY REAL GMAIL INTEGRATION TEST")
     print("=" * 70)
     print()
 
@@ -85,7 +85,7 @@ def main():
         print()
         print("SETUP REQUIRED:")
         print("1. Download OAuth2 credentials from Google Cloud Console")
-        print("2. Save to: ~/.jarvis/oauth_client_config.json")
+        print("2. Save to: ~/.friday/oauth_client_config.json")
         print("3. Run this script again")
         return 1
 

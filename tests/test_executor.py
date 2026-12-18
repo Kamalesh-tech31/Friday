@@ -7,15 +7,15 @@ Tests the complete execution pipeline:
 
 import pytest
 
-from jarvis.schemas.plan import Plan, PlanStep
-from jarvis.schemas.route import RouteDecision
-from jarvis.services.executor import ExecutionEngine
-from jarvis.tools.mock import (
+from friday.schemas.plan import Plan, PlanStep
+from friday.schemas.route import RouteDecision
+from friday.services.executor import ExecutionEngine
+from friday.tools.mock import (
     mock_action_tool,
     mock_general_tool,
     mock_information_tool,
 )
-from jarvis.tools.registry import ToolRegistry
+from friday.tools.registry import ToolRegistry
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ def executor(populated_registry):
 
 
 def create_base_state():
-    """Create a base JarvisState for testing."""
+    """Create a base FridayState for testing."""
     return {
         "request": "test request",
         "intent": "general_request",

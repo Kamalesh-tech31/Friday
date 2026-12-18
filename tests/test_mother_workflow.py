@@ -1,9 +1,9 @@
 from unittest.mock import MagicMock, patch
 
-from jarvis.config.settings import Settings
-from jarvis.schemas.plan import Plan
-from jarvis.schemas.tool_result import ToolResult
-from jarvis.workflows.mother_workflow import build_mother_graph
+from friday.config.settings import Settings
+from friday.schemas.plan import Plan
+from friday.schemas.tool_result import ToolResult
+from friday.workflows.mother_workflow import build_mother_graph
 
 
 def test_mother_workflow():
@@ -51,7 +51,7 @@ def test_mother_workflow():
 def test_build_mother_graph_falls_back_when_gmail_is_disabled():
     settings = Settings(gmail_enabled=False)
 
-    with patch("jarvis.workflows.mother_workflow.get_settings", return_value=settings):
+    with patch("friday.workflows.mother_workflow.get_settings", return_value=settings):
         graph = build_mother_graph()
 
         result = graph.invoke({
@@ -83,12 +83,12 @@ def test_build_mother_graph_falls_back_when_gmail_is_disabled():
 def test_build_mother_graph_falls_back_when_gmail_service_init_fails():
     settings = Settings(
         gmail_enabled=True,
-        gmail_oauth_client_config="~/.jarvis/client_secret.json",
-        gmail_credentials_path="~/.jarvis/creds.json",
+        gmail_oauth_client_config="~/.friday/client_secret.json",
+        gmail_credentials_path="~/.friday/creds.json",
     )
 
-    with patch("jarvis.workflows.mother_workflow.get_settings", return_value=settings), \
-         patch("jarvis.workflows.mother_workflow.GmailService", side_effect=FileNotFoundError("client_secret=hidden-secret token=abc123 refresh token=xyz Authorization: Bearer AAA")):
+    with patch("friday.workflows.mother_workflow.get_settings", return_value=settings), \
+         patch("friday.workflows.mother_workflow.GmailService", side_effect=FileNotFoundError("client_secret=hidden-secret token=abc123 refresh token=xyz Authorization: Bearer AAA")):
         graph = build_mother_graph()
 
         result = graph.invoke({
@@ -120,7 +120,7 @@ def test_build_mother_graph_falls_back_when_gmail_service_init_fails():
 def test_build_mother_graph_keeps_general_tools_unaffected():
     settings = Settings(gmail_enabled=False)
 
-    with patch("jarvis.workflows.mother_workflow.get_settings", return_value=settings):
+    with patch("friday.workflows.mother_workflow.get_settings", return_value=settings):
         graph = build_mother_graph()
 
         result = graph.invoke({

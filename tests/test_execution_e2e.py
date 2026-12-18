@@ -17,14 +17,14 @@ Tests the complete pipeline:
 
 import pytest
 
-from jarvis.schemas.plan import PlanStep
-from jarvis.services.router import route_step
-from jarvis.tools.mock import (
+from friday.schemas.plan import PlanStep
+from friday.services.router import route_step
+from friday.tools.mock import (
     mock_action_tool,
     mock_general_tool,
     mock_information_tool,
 )
-from jarvis.tools.registry import ToolRegistry
+from friday.tools.registry import ToolRegistry
 
 
 @pytest.fixture

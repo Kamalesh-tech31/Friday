@@ -12,7 +12,7 @@
 
 ### 1.1 Current Implementation Location
 
-**File:** `src/jarvis/services/email_priority.py`
+**File:** `src/friday/services/email_priority.py`
 
 **Current Class:** `EmailPriorityService`
 
@@ -86,7 +86,7 @@ def rank_emails(self, emails: list[dict[str, Any]]) -> list[dict[str, Any]]
 
 ### 2.1 Current Email Schema (Normalized from Gmail API)
 
-**Location:** `src/jarvis/services/provider/gmail_service.py` → `_normalize_gmail_message()`
+**Location:** `src/friday/services/provider/gmail_service.py` → `_normalize_gmail_message()`
 
 **Current Fields (Dict[str, Any]):**
 
@@ -148,7 +148,7 @@ ToolResult(
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                                                             │
-│  JarvisState (LangGraph TypedDict)                          │
+│  FridayState (LangGraph TypedDict)                          │
 │  ├─ request, intent, response                              │
 │  ├─ status, errors                                         │
 │  ├─ plan, planning_status, planning_errors                 │
@@ -214,7 +214,7 @@ ReadEmailsTool.execute()
     │
     └─ ToolResult(success=True, result={"emails": [...], "count": 20})
     ↓
-Executor returns updated JarvisState with tool_result
+Executor returns updated FridayState with tool_result
     ↓
 Mother Workflow → END
     ↓
@@ -225,7 +225,7 @@ Response built from tool_result
 
 ✅ **CORRECT CURRENT DESIGN:**
 - Credentials stored ONLY in OAuthFlowHelper (singleton)
-- Credentials NEVER in JarvisState
+- Credentials NEVER in FridayState
 - Credentials NEVER in Plan/PlanStep
 - Credentials NEVER in ToolResult
 - Email metadata normalized at GmailService boundary
@@ -237,7 +237,7 @@ Response built from tool_result
 - DO NOT put OAuth logic in Planner
 - DO NOT put OAuth logic in Mother Agent
 - DO NOT put OAuth logic in Router
-- DO NOT put status tracking in JarvisState (yet)
+- DO NOT put status tracking in FridayState (yet)
 - DO NOT hardcode user preferences in services
 - DO NOT put priority rules into GmailService
 - DO NOT expand Gmail OAuth scopes without design review
@@ -258,7 +258,7 @@ Response built from tool_result
 | Router | `services/router.py` | ✅ YES | Routing logic; may add new routes for status tools |
 | Executor | `services/executor.py` | ✅ YES | Tool execution; unchanged |
 | Mother workflow | `workflows/mother_workflow.py` | ✅ YES | Orchestration; unchanged |
-| JarvisState | `state/graph_state.py` | ⚠️ EXTEND | Add email_status_cache field for status tracking |
+| FridayState | `state/graph_state.py` | ⚠️ EXTEND | Add email_status_cache field for status tracking |
 | IntentClassifier | `services/intent_classifier.py` | ✅ YES | Intent classification; unchanged |
 | Planner | `services/planner.py` | ✅ YES | Planning; unchanged |
 | Test infrastructure | `tests/` | ✅ YES | pytest fixtures; extend for Phase 5 |
@@ -282,7 +282,7 @@ Response built from tool_result
 **Risk:** Emails refreshed every 4 hours; status must persist between refreshes  
 **Current Problem:** No persistent storage for email status  
 **Proposed Solution (Phase 5F):**
-- Add email_status_cache: Dict[email_id, EmailStatus] to JarvisState
+- Add email_status_cache: Dict[email_id, EmailStatus] to FridayState
 - On each refresh, load from cache, merge new emails, save to file/cache
 - **File:** Will create `services/email_status_cache.py`
 - **Not in Scope for Phase 5A-5D**
@@ -684,11 +684,11 @@ class Email(BaseModel):
    - Requires scope expansion: `gmail.modify`
    - Method: `GmailService.mark_resolved(message_id: str) -> None`
    - Safety: Only removes UNREAD label, never deletes
-   - Bidirectional note: "Opening in Gmail does not change JARVIS status"
+   - Bidirectional note: "Opening in Gmail does not change FRIDAY status"
 
 2. Design (NOT IMPLEMENT) status persistence to file
    - Stub: `services/email_status_cache.py`
-   - Load/save: ~/.jarvis/email_status_cache.json
+   - Load/save: ~/.friday/email_status_cache.json
    - Simple JSON serialization
 
 3. COMMENT in code: "Phase 5H design boundary"
@@ -938,7 +938,7 @@ pytest -v  # Full suite
 - [ ] Which scope change request to send Google?
   - **Decision:** `gmail.modify` limited to label management only
 - [ ] How to handle bidirectional sync conflicts?
-  - **Decision:** JARVIS is source of truth; Gmail opening does NOT change JARVIS status
+  - **Decision:** FRIDAY is source of truth; Gmail opening does NOT change FRIDAY status
 
 ---
 

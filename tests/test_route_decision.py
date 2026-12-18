@@ -4,7 +4,7 @@ Tests for RouteDecision schema.
 
 import pytest
 
-from jarvis.schemas.route import RouteDecision
+from friday.schemas.route import RouteDecision
 
 
 def test_route_decision_creation():

@@ -4,8 +4,8 @@ Tests for ToolRegistry.
 
 import pytest
 
-from jarvis.schemas.tool_result import ToolResult
-from jarvis.tools.registry import ToolRegistry
+from friday.schemas.tool_result import ToolResult
+from friday.tools.registry import ToolRegistry
 
 
 def simple_tool(input_data: dict) -> ToolResult:

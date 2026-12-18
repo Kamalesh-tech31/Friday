@@ -4,7 +4,7 @@ Tests for service layer exception hierarchy.
 
 import pytest
 
-from jarvis.exceptions.service import (
+from friday.exceptions.service import (
     AuthenticationError,
     ProviderError,
     ServiceError,

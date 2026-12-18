@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from jarvis.schemas.deadline import DeadlineInfo, PriorityContext
-from jarvis.schemas.email import Email
-from jarvis.services.email_ranking import EmailRankingService
+from friday.schemas.deadline import DeadlineInfo, PriorityContext
+from friday.schemas.email import Email
+from friday.services.email_ranking import EmailRankingService
 
 
 def make_email(email_id: str, priority: str, *, display_mode: str = "INDIVIDUAL", deadline: datetime | None = None, deadline_detected: bool = False) -> Email:

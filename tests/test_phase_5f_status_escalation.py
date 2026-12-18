@@ -2,10 +2,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from jarvis.schemas.deadline import PriorityContext
-from jarvis.schemas.email import Email
-from jarvis.services.status_escalation import step_four_status_and_escalation
-from jarvis.services.status_store import InMemoryStatusStore
+from friday.schemas.deadline import PriorityContext
+from friday.schemas.email import Email
+from friday.services.status_escalation import step_four_status_and_escalation
+from friday.services.status_store import InMemoryStatusStore
 
 
 class TestPhase5FStatusTracking:

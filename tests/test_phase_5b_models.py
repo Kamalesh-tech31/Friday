@@ -9,13 +9,13 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from jarvis.schemas.deadline import DeadlineInfo, PriorityContext
-from jarvis.schemas.email import Email
-from jarvis.schemas.email_status import EmailStatus
-from jarvis.schemas.priority import DisplayMode, PriorityLabel, StatusLabel
-from jarvis.services.deadline_detector import DeadlineDetector
-from jarvis.services.email_ranking import EmailRankingService
-from jarvis.services.status_store import InMemoryStatusStore
+from friday.schemas.deadline import DeadlineInfo, PriorityContext
+from friday.schemas.email import Email
+from friday.schemas.email_status import EmailStatus
+from friday.schemas.priority import DisplayMode, PriorityLabel, StatusLabel
+from friday.services.deadline_detector import DeadlineDetector
+from friday.services.email_ranking import EmailRankingService
+from friday.services.status_store import InMemoryStatusStore
 
 # Resolve forward reference in Email model
 Email.model_rebuild()

@@ -1,5 +1,6 @@
 # Virtual environment
 .venv/
+venv/
 
 # Environment variables and secrets
 .env
@@ -28,13 +29,16 @@ Thumbs.db
 *.log
 
 # Local data
-data/local/src\jarvis.egg-info\
-src/jarvis.egg-info/
+data/local/
+*.db
+src/friday.egg-info/
 
 # Credentials and OAuth tokens (NEVER commit)
-~/.jarvis/
 .jarvis/
-credentials_gmail.json
+.friday/
+credentials.json
+token.json
+gmail_credentials.json
 oauth_credentials.json
 oauth_client_config.json
 tokens/

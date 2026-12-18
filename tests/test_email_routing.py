@@ -4,9 +4,9 @@ Tests for email reading routing.
 
 import pytest
 
-from jarvis.schemas.plan import PlanStep
-from jarvis.schemas.route import RouteDecision
-from jarvis.services.router import route_step
+from friday.schemas.plan import PlanStep
+from friday.schemas.route import RouteDecision
+from friday.services.router import route_step
 
 
 class TestEmailReadRouting:

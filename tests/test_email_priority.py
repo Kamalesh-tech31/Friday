@@ -4,7 +4,7 @@ Tests for EmailPriorityService.
 
 import pytest
 
-from jarvis.services.email_priority import EmailPriorityService
+from friday.services.email_priority import EmailPriorityService
 
 
 class TestEmailPriorityScoringUrgent:

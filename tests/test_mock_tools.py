@@ -4,7 +4,7 @@ Tests for mock tools.
 
 import pytest
 
-from jarvis.tools.mock import (
+from friday.tools.mock import (
     mock_action_tool,
     mock_general_tool,
     mock_information_tool,

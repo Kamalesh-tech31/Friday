@@ -7,13 +7,16 @@ real credentials during testing.
 
 import pytest
 from unittest.mock import MagicMock, patch
+from googleapiclient.errors import HttpError
 
-from jarvis.config.settings import Settings
-from jarvis.exceptions.service import (
+from friday.config.settings import Settings
+from friday.exceptions.service import (
     AuthenticationError,
+    ProviderError,
     ValidationError,
 )
-from jarvis.services.provider.gmail_service import GmailService
+from friday.services.provider.gmail_service import GmailService
+from friday.services.provider.oauth_flow import OAuthFlowHelper
 
 
 class TestGmailServiceAuthentication:
@@ -30,13 +33,61 @@ class TestGmailServiceAuthentication:
         """GmailService initializes with Gmail enabled."""
         settings = Settings(
             gmail_enabled=True,
-            gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-            gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+            gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+            gmail_credentials_path="~/.friday/gmail_credentials.json",
         )
         service = GmailService(settings)
 
         assert service.config == settings
         assert not service._authenticated
+
+    def test_oauth_flow_raises_clear_error_when_legacy_jarvis_dir_unmigrated(self, tmp_path):
+        """OAuthFlowHelper raises FileNotFoundError naming ~/.jarvis -> ~/.friday."""
+        from pathlib import Path
+        (Path.home() / ".jarvis").mkdir(parents=True, exist_ok=True)
+
+        with pytest.raises(FileNotFoundError, match=r"\.jarvis.*\.friday"):
+            OAuthFlowHelper(
+                oauth_client_config_path=str(tmp_path / "oauth.json"),
+                credentials_cache_path=str(tmp_path / "creds.json"),
+            )
+
+    def test_oauth_flow_uses_readonly_scope_constant(self):
+        """OAuthFlowHelper defaults to strictly read-only Gmail scope."""
+        assert OAuthFlowHelper.GMAIL_READONLY_SCOPE == [
+            "https://www.googleapis.com/auth/gmail.readonly"
+        ]
+
+    def test_authenticate_requests_readonly_scope_only(self):
+        """GmailService.authenticate passes gmail.readonly scope to OAuthFlowHelper."""
+        settings = Settings(
+            gmail_enabled=True,
+            gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+            gmail_credentials_path="~/.friday/gmail_credentials.json",
+        )
+        service = GmailService(settings)
+
+        with patch("friday.services.provider.gmail_service.os.path.exists", return_value=True):
+            with patch("friday.services.provider.gmail_service.OAuthFlowHelper") as mock_helper_cls:
+                with patch("friday.services.provider.gmail_service.build"):
+                    service.authenticate()
+
+        mock_helper_cls.assert_called_once()
+        assert mock_helper_cls.call_args.kwargs["scopes"] == [
+            "https://www.googleapis.com/auth/gmail.readonly"
+        ]
+
+    def test_mark_as_read_not_permitted_in_readonly_mode(self):
+        """mark_as_read rejects write operations in read-only mode."""
+        settings = Settings(gmail_enabled=True)
+        service = GmailService(settings)
+        service._authenticated = True
+        service._service = MagicMock()
+
+        with pytest.raises(ProviderError, match="not permitted in read-only mode"):
+            service.mark_as_read("msg_123")
+
+        service._service.users().messages().modify.assert_not_called()
 
 
 class TestGmailServiceInputValidation:
@@ -45,12 +96,12 @@ class TestGmailServiceInputValidation:
     @pytest.fixture
     def service(self):
         """Create service with mocked authentication."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 service = GmailService(settings)
                 # Mock authentication
@@ -100,12 +151,12 @@ class TestEmailNormalization:
     @pytest.fixture
     def service(self):
         """Create service with mocked Gmail API."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 service = GmailService(settings)
                 service._authenticated = True
@@ -243,12 +294,12 @@ class TestNoCredentialLeakage:
     @pytest.fixture
     def service(self):
         """Create service with mocked Gmail API."""
-        with patch("jarvis.services.provider.oauth_flow.OAuthFlowHelper"):
-            with patch("jarvis.services.provider.gmail_service.build"):
+        with patch("friday.services.provider.oauth_flow.OAuthFlowHelper"):
+            with patch("friday.services.provider.gmail_service.build"):
                 settings = Settings(
                     gmail_enabled=True,
-                    gmail_oauth_client_config="~/.jarvis/oauth_client_config.json",
-                    gmail_credentials_path="~/.jarvis/gmail_credentials.json",
+                    gmail_oauth_client_config="~/.friday/oauth_client_config.json",
+                    gmail_credentials_path="~/.friday/gmail_credentials.json",
                 )
                 service = GmailService(settings)
                 service._authenticated = True
@@ -284,3 +335,41 @@ class TestNoCredentialLeakage:
         assert "Bearer" not in email_str
         assert "SECRET_TOKEN" not in email_str
         assert "Authorization" not in email_str
+
+
+class TestGmailHttpErrorHandling:
+    """Verify HTTP error status codes are handled without TypeError."""
+
+    @pytest.fixture
+    def service(self):
+        settings = Settings(gmail_enabled=True)
+        service = GmailService(settings)
+        service._authenticated = True
+        service._service = MagicMock()
+        return service
+
+    def test_list_emails_401_without_invalid_credentials_text_raises_auth_error(self, service):
+        """401 status raises AuthenticationError instead of TypeError on int status."""
+        mock_resp = MagicMock()
+        mock_resp.status = 401
+        mock_resp.reason = "Unauthorized"
+        service._service.users().messages().list().execute.side_effect = HttpError(
+            resp=mock_resp,
+            content=b'{"error": {"message": "Unauthorized"}}',
+        )
+
+        with pytest.raises(AuthenticationError, match="authentication failed"):
+            service.list_emails(limit=1)
+
+    def test_list_emails_500_raises_gmail_api_provider_error(self, service):
+        """Non-401 HttpError raises Gmail API ProviderError instead of TypeError."""
+        mock_resp = MagicMock()
+        mock_resp.status = 500
+        mock_resp.reason = "Internal Server Error"
+        service._service.users().messages().list().execute.side_effect = HttpError(
+            resp=mock_resp,
+            content=b'{"error": {"message": "Backend Error"}}',
+        )
+
+        with pytest.raises(ProviderError, match="Gmail API error:"):
+            service.list_emails(limit=1)

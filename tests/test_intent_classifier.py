@@ -1,4 +1,4 @@
-from jarvis.services.intent_classifier import classify_intent
+from friday.services.intent_classifier import classify_intent
 
 
 def test_classify_intent_information_requests():
