@@ -15,13 +15,15 @@ Does NOT know about:
 """
 
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional
 from pathlib import Path
 
+import httplib2
+from google_auth_httplib2 import AuthorizedHttp
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
-from google.auth.exceptions import RefreshError
+from google.auth.exceptions import RefreshError, TransportError
 
 from friday.config.settings import Settings, ensure_migrated_friday_home
 from friday.exceptions.service import (
@@ -30,7 +32,12 @@ from friday.exceptions.service import (
     ValidationError,
     TimeoutError as FridayTimeoutError,
 )
+from friday.schemas.deadline import ensure_utc
 from friday.schemas.sync_result import SyncResult
+from friday.services.provider.http_retry import (
+    DEFAULT_MAX_RETRIES,
+    HTTP_TIMEOUT_SECONDS,
+)
 from friday.services.provider.oauth_flow import OAuthFlowHelper
 
 
@@ -114,11 +121,15 @@ class GmailService:
             # Get valid credentials (may trigger browser authorization)
             creds = self._oauth_helper.get_credentials()
 
-            # Build Gmail API client
+            # Build Gmail API client with explicit HTTP timeout
+            authed_http = AuthorizedHttp(
+                creds,
+                http=httplib2.Http(timeout=HTTP_TIMEOUT_SECONDS),
+            )
             self._service = build(
                 "gmail",
                 self.GMAIL_API_VERSION,
-                credentials=creds,
+                http=authed_http,
                 cache_discovery=False,
             )
 
@@ -126,6 +137,12 @@ class GmailService:
 
         except FileNotFoundError as e:
             raise FileNotFoundError(str(e)) from e
+        except (AuthenticationError, ProviderError):
+            raise
+        except TimeoutError as e:
+            raise FridayTimeoutError("OAuth request timed out.") from e
+        except TransportError as e:
+            raise ProviderError("OAuth network request failed.") from e
         except (ValueError, Exception) as e:
             if "Authorization denied" in str(e) or "invalid_grant" in str(e):
                 raise AuthenticationError(
@@ -195,7 +212,7 @@ class GmailService:
                 q=gmail_query if gmail_query else None,
                 maxResults=limit,
                 fields="messages(id,threadId)",
-            ).execute()
+            ).execute(num_retries=DEFAULT_MAX_RETRIES)
 
             messages = results.get("messages", [])
 
@@ -247,7 +264,7 @@ class GmailService:
                 userId="me",
                 id=message_id,
                 format="full",
-            ).execute()
+            ).execute(num_retries=DEFAULT_MAX_RETRIES)
 
             return self._normalize_gmail_message(message)
 
@@ -384,11 +401,11 @@ class GmailService:
             ISO 8601 timestamp string (or current time if parse fails)
         """
         if not date_str:
-            return datetime.utcnow().isoformat() + "Z"
+            return datetime.now(timezone.utc).isoformat()
 
         try:
             from email.utils import parsedate_to_datetime
             dt = parsedate_to_datetime(date_str)
-            return dt.isoformat()
+            return ensure_utc(dt).isoformat()
         except Exception:
-            return datetime.utcnow().isoformat() + "Z"
+            return datetime.now(timezone.utc).isoformat()

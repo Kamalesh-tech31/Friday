@@ -48,7 +48,7 @@ def test_end_to_end_mock_action(registry):
         step_id="step_1",
         description="Execute a mock action",
         step_type="action",
-        details={"kind": "mock"},
+        details={"kind": "action_request"},
     )
 
     # 2. Route the step
@@ -141,7 +141,7 @@ def test_end_to_end_invalid_tool_input(registry):
         step_id="step_1",
         description="Mock action with bad input",
         step_type="action",
-        details={"kind": "mock"},
+        details={"kind": "action_request"},
     )
 
     decision = route_step(step)
@@ -164,7 +164,7 @@ def test_end_to_end_complete_workflow(registry):
         step_id="step_1",
         description="Prepare and execute the requested action intent.",
         step_type="action",
-        details={"kind": "mock"},
+        details={"kind": "action_request"},
     )
 
     # Router makes a capability decision

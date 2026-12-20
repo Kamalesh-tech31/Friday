@@ -2,6 +2,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
+from friday.schemas.deadline import DeadlineInfo
+
 PriorityLabel = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 StatusLabel = Literal["NEW", "SEEN_CARRIED_OVER", "RESOLVED"]
 DisplayMode = Literal["INDIVIDUAL", "COUNT_ONLY"]
@@ -24,4 +26,4 @@ class PriorityDecision(BaseModel):
     status: StatusLabel
     confidence_factors: list[str] = []
     escalation_reason: Optional[str] = None
-    deadline_info: Optional["DeadlineInfo"] = None
+    deadline_info: Optional[DeadlineInfo] = None

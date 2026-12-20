@@ -17,7 +17,7 @@ Precedence:
 import re
 from typing import Optional
 
-from friday.schemas.deadline import DeadlineInfo, PriorityContext
+from friday.schemas.deadline import DeadlineInfo, PriorityContext, ensure_utc
 from friday.schemas.email import Email
 from friday.services.deadline_detector import DeadlineDetector
 
@@ -127,7 +127,7 @@ class ContentOverride:
             return ContentOverrideResult(priority=None)
 
         hours_remaining = (
-            deadline_info.deadline_at - context.now
+            ensure_utc(deadline_info.deadline_at) - ensure_utc(context.now)
         ).total_seconds() / 3600
 
         if hours_remaining <= 48:

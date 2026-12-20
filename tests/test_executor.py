@@ -67,7 +67,7 @@ class TestExecutionSuccessPaths:
                     step_id="step_1",
                     description="Execute action",
                     step_type="action",
-                    details={"kind": "mock", "data": "test"},
+                    details={"kind": "action_request", "data": "test"},
                 )
             ],
         )
@@ -261,7 +261,7 @@ class TestExecutionFailurePaths:
                     step_id="step_1",
                     description="Action with empty input",
                     step_type="action",
-                    details={},  # Empty dict does not have "kind": "mock", routes to unsupported
+                    details={},  # Empty dict does not have "kind": "action_request", routes to unsupported
                 )
             ],
         )
@@ -420,7 +420,7 @@ class TestExecutorRobustness:
                     step_id="step_1",
                     description="Action",
                     step_type="action",
-                    details={"kind": "mock", "test_key": "test_value"},
+                    details={"kind": "action_request", "test_key": "test_value"},
                 )
             ],
         )

@@ -2,8 +2,9 @@ from functools import lru_cache
 import os
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +37,19 @@ class Settings(BaseSettings):
 
     # Application
     friday_env: str = Field(default="development")
+    local_timezone: str = Field(
+        default="Asia/Kolkata",
+        description="IANA timezone name used to interpret naive deadline times parsed from email bodies",
+    )
+
+    @field_validator("local_timezone")
+    @classmethod
+    def _validate_local_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Invalid IANA timezone: {value!r}") from exc
+        return value
 
     # LLM
     llm_api_key: str = Field(default="")

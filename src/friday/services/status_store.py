@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Optional
 
+from friday.schemas.deadline import ensure_utc
 from friday.schemas.email_status import EmailStatus
 
 
@@ -55,14 +56,16 @@ class InMemoryStatusStore(StatusStore):
         baseline_priority: Optional[str],
         now: datetime,
     ) -> EmailStatus:
+        first_seen_at_utc = ensure_utc(first_seen_at)
+        now_utc = ensure_utc(now)
         existing = self._cache.get(email_id)
 
         if existing is None:
             status = EmailStatus(
                 email_id=email_id,
                 status=current_status,
-                first_seen_at=first_seen_at,
-                last_seen_at=now,
+                first_seen_at=first_seen_at_utc,
+                last_seen_at=now_utc,
                 seen_count=1,
                 baseline_priority_at_creation=baseline_priority,
             )
@@ -70,7 +73,7 @@ class InMemoryStatusStore(StatusStore):
             return status
 
         existing.status = current_status
-        existing.last_seen_at = now
+        existing.last_seen_at = now_utc
         existing.seen_count += 1
         if existing.baseline_priority_at_creation is None:
             existing.baseline_priority_at_creation = baseline_priority
@@ -81,9 +84,10 @@ class InMemoryStatusStore(StatusStore):
         if existing is None:
             return None
 
+        resolved_at_utc = ensure_utc(resolved_at)
         existing.status = "RESOLVED"
-        existing.resolved_at = resolved_at
-        existing.last_seen_at = resolved_at
+        existing.resolved_at = resolved_at_utc
+        existing.last_seen_at = resolved_at_utc
         return existing
 
     def get_all_statuses(self) -> dict[str, EmailStatus]:

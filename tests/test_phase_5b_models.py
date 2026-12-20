@@ -5,20 +5,17 @@ Validates that the Phase 5B model and persistence boundary is correct
 and contains no classification, ranking, or deadline logic.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from friday.schemas.deadline import DeadlineInfo, PriorityContext
 from friday.schemas.email import Email
 from friday.schemas.email_status import EmailStatus
-from friday.schemas.priority import DisplayMode, PriorityLabel, StatusLabel
+from friday.schemas.priority import DisplayMode, PriorityDecision, PriorityLabel, StatusLabel
 from friday.services.deadline_detector import DeadlineDetector
 from friday.services.email_ranking import EmailRankingService
 from friday.services.status_store import InMemoryStatusStore
-
-# Resolve forward reference in Email model
-Email.model_rebuild()
 
 
 class TestPriorityLabel:
@@ -175,8 +172,8 @@ class TestInMemoryStatusStore:
     def test_store_upsert_preserves_first_seen_at(self):
         """Repeated upsert does not overwrite first_seen_at."""
         store = InMemoryStatusStore()
-        t1 = datetime(2026, 8, 15, 12, 0, 0)
-        t2 = datetime(2026, 8, 16, 12, 0, 0)  # One day later
+        t1 = datetime(2026, 8, 15, 12, 0, 0, tzinfo=timezone.utc)
+        t2 = datetime(2026, 8, 16, 12, 0, 0, tzinfo=timezone.utc)  # One day later
         email_id = "test_abc_123"
 
         # First upsert
@@ -206,7 +203,7 @@ class TestInMemoryStatusStore:
     def test_store_mark_resolved_changes_status(self):
         """mark_resolved transitions status to RESOLVED."""
         store = InMemoryStatusStore()
-        now = datetime.now()
+        now = datetime.now(timezone.utc)
         later = now + timedelta(hours=1)
         email_id = "test_abc_123"
 
@@ -246,7 +243,7 @@ class TestPriorityContext:
 
     def test_priority_context_required_now(self):
         """PriorityContext requires 'now' field."""
-        now = datetime.now()
+        now = datetime.now(timezone.utc)
         context = PriorityContext(now=now)
         assert context.now == now
         assert context.timezone == "UTC"
@@ -269,7 +266,7 @@ class TestDeadlineInfo:
 
     def test_deadline_info_with_detection(self):
         """DeadlineInfo can hold detection result."""
-        deadline = datetime(2026, 8, 20, 15, 0, 0)
+        deadline = datetime(2026, 8, 20, 15, 0, 0, tzinfo=timezone.utc)
         info = DeadlineInfo(
             detected=True,
             deadline_at=deadline,
@@ -278,6 +275,46 @@ class TestDeadlineInfo:
         assert info.detected is True
         assert info.deadline_at == deadline
         assert info.keyword == "action required"
+
+
+class TestDeadlineInfoForwardReferences:
+    """Verify PriorityDecision and Email resolve DeadlineInfo without model_rebuild()."""
+
+    def test_priority_decision_validates_without_and_with_deadline_info(self):
+        without_deadline = PriorityDecision(
+            final_priority="MEDIUM",
+            display_mode="INDIVIDUAL",
+            status="NEW",
+        )
+        assert without_deadline.deadline_info is None
+
+        deadline = datetime(2026, 8, 20, 15, 0, 0, tzinfo=timezone.utc)
+        with_deadline = PriorityDecision(
+            final_priority="HIGH",
+            display_mode="INDIVIDUAL",
+            status="NEW",
+            deadline_info=DeadlineInfo(
+                detected=True,
+                deadline_at=deadline,
+                keyword="deadline",
+            ),
+        )
+        assert with_deadline.deadline_info is not None
+        assert with_deadline.deadline_info.deadline_at == deadline
+
+    def test_email_validates_with_deadline_info_without_model_rebuild(self):
+        deadline = datetime(2026, 8, 20, 15, 0, 0, tzinfo=timezone.utc)
+        email = Email(
+            email_id="fwd_ref_email",
+            timestamp=datetime(2026, 8, 16, 10, 0, 0, tzinfo=timezone.utc),
+            deadline_info=DeadlineInfo(
+                detected=True,
+                deadline_at=deadline,
+                keyword="due",
+            ),
+        )
+        assert email.deadline_info is not None
+        assert email.deadline_info.deadline_at == deadline
 
 
 class TestDeadlineDetectorPlaceholder:

@@ -1,5 +1,5 @@
 from friday.schemas.intent import IntentLabel
-from friday.schemas.plan import Plan, PlanStep
+from friday.schemas.plan import Plan, PlanStep, StepKind, StepType
 
 
 def _is_email_reading_request(request: str) -> bool:
@@ -66,8 +66,8 @@ def plan_request(request: str, intent: IntentLabel) -> Plan:
             PlanStep(
                 step_id="step_1",
                 description="Retrieve and list emails from the user's inbox.",
-                step_type="information",
-                details={"kind": "email_read"},
+                step_type=StepType.INFORMATION.value,
+                details={"kind": StepKind.EMAIL_READ.value},
                 depends_on=[],
             )
         ]
@@ -83,8 +83,8 @@ def plan_request(request: str, intent: IntentLabel) -> Plan:
             PlanStep(
                 step_id="step_1",
                 description="Provide the requested information clearly and directly.",
-                step_type="information",
-                details={"kind": "informational_response"},
+                step_type=StepType.INFORMATION.value,
+                details={"kind": StepKind.INFORMATIONAL_RESPONSE.value},
                 depends_on=[],
             )
         ]
@@ -93,8 +93,8 @@ def plan_request(request: str, intent: IntentLabel) -> Plan:
             PlanStep(
                 step_id="step_1",
                 description="Prepare and execute the requested action intent.",
-                step_type="action",
-                details={"kind": "action_request"},
+                step_type=StepType.ACTION.value,
+                details={"kind": StepKind.ACTION_REQUEST.value},
                 depends_on=[],
             )
         ]
@@ -103,8 +103,8 @@ def plan_request(request: str, intent: IntentLabel) -> Plan:
             PlanStep(
                 step_id="step_1",
                 description="Address the request with a general response or next-step guidance.",
-                step_type="general",
-                details={"kind": "general_request"},
+                step_type=StepType.GENERAL.value,
+                details={"kind": StepKind.GENERAL_REQUEST.value},
                 depends_on=[],
             )
         ]

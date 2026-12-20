@@ -5,7 +5,7 @@ Maps PlanStep to RouteDecision.
 Chooses which capability/tool should handle the step.
 """
 
-from friday.schemas.plan import PlanStep
+from friday.schemas.plan import PlanStep, StepKind, StepType
 from friday.schemas.route import RouteDecision
 
 
@@ -28,16 +28,16 @@ def route_step(step: PlanStep) -> RouteDecision:
     kind = details.get("kind", "").lower()
 
     # Rule-based routing for v1
-    if step_type == "action" and kind == "mock":
+    if step_type == StepType.ACTION and kind == StepKind.ACTION_REQUEST:
         return RouteDecision(
             kind="tool",
             target="mock_action",
             reason="matched mock action capability",
         )
 
-    if step_type == "information":
+    if step_type == StepType.INFORMATION:
         # Email reading capability
-        if kind == "email_read":
+        if kind == StepKind.EMAIL_READ:
             return RouteDecision(
                 kind="tool",
                 target="read_emails",
@@ -51,7 +51,7 @@ def route_step(step: PlanStep) -> RouteDecision:
             reason="information request routed to mock information tool",
         )
 
-    if step_type == "general":
+    if step_type == StepType.GENERAL:
         return RouteDecision(
             kind="tool",
             target="mock_general",

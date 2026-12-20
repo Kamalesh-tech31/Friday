@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Sequence
 
+from friday.schemas.deadline import ensure_utc
 from friday.schemas.email import Email
+
+UTC_MAX = datetime.max.replace(tzinfo=timezone.utc)
 
 
 class EmailRankingService:
@@ -20,8 +23,8 @@ class EmailRankingService:
         if deadline is not None and getattr(deadline, "detected", False):
             deadline_at = getattr(deadline, "deadline_at", None)
             if deadline_at is not None:
-                return deadline_at
-        return datetime.max
+                return ensure_utc(deadline_at)
+        return UTC_MAX
 
     def _is_low_count_only(self, email: Email) -> bool:
         priority = (getattr(email, "final_priority", None) or "").upper()

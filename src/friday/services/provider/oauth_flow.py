@@ -6,15 +6,63 @@ including local authorization server, credential caching, and refresh.
 """
 
 import json
+import logging
 import os
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
-from google.auth.transport.requests import Request
+from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 from friday.config.settings import ensure_migrated_friday_home
+from friday.exceptions.service import AuthenticationError, ProviderError
+from friday.services.provider.http_retry import (
+    HTTP_TIMEOUT_SECONDS,
+    TimeoutRequest,
+    retry_refresh,
+)
+
+logger = logging.getLogger(__name__)
+
+
+def _restrict_windows_permissions(path: Path) -> None:
+    """Restrict file ACLs to the current Windows user; warn and continue on failure."""
+    icacls_exe = shutil.which("icacls")
+    username = os.environ.get("USERNAME", "")
+    userdomain = os.environ.get("USERDOMAIN", "")
+    principal = f"{userdomain}\\{username}" if (userdomain and username) else username
+
+    if not icacls_exe or not principal:
+        logger.warning(
+            "Unable to restrict credential cache file permissions on Windows; "
+            "continuing without ACL change."
+        )
+        return
+
+    try:
+        result = subprocess.run(
+            [icacls_exe, str(path), "/inheritance:r", "/grant:r", f"{principal}:F"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        logger.warning(
+            "Unable to restrict credential cache file permissions via icacls; "
+            "continuing without ACL change."
+        )
+        return
+
+    if result.returncode != 0:
+        logger.warning(
+            "Unable to restrict credential cache file permissions via icacls; "
+            "continuing without ACL change."
+        )
 
 
 class OAuthFlowHelper:
@@ -105,31 +153,49 @@ class OAuthFlowHelper:
         """
         Load cached credentials from disk.
 
-        If credentials are expired, attempt to refresh them.
-        If refresh fails, return None (will trigger new authorization).
+        If credentials are invalid or expired, attempt to refresh them with
+        bounded retries and persist refreshed tokens back to disk.
+        Raises AuthenticationError when the refresh token is revoked, expired,
+        or missing so the caller can prompt re-authentication without silently
+        launching a browser flow.
 
         Returns:
-            Valid Credentials or None if invalid/expired and can't refresh
+            Valid Credentials or None if cache is missing/corrupt
         """
         try:
             creds = Credentials.from_authorized_user_file(
                 self.credentials_cache_path, scopes=self.scopes
             )
-
-            # Check if credentials are expired and refresh if needed
-            if not creds.valid:
-                if creds.expired and creds.refresh_token:
-                    try:
-                        creds.refresh(Request())
-                    except Exception:
-                        # Refresh failed; return None to trigger new auth
-                        return None
-
-            return creds if creds.valid else None
-
         except (FileNotFoundError, json.JSONDecodeError, ValueError):
             # Cached file missing or invalid; return None to trigger new auth
             return None
+
+        if not creds.valid:
+            if creds.refresh_token:
+                try:
+                    retry_refresh(
+                        lambda: creds.refresh(
+                            TimeoutRequest(timeout=HTTP_TIMEOUT_SECONDS)
+                        )
+                    )
+                except RefreshError as exc:
+                    if getattr(exc, "retryable", False):
+                        raise ProviderError(
+                            "Unable to refresh Google OAuth token due to a transient error. "
+                            "Please try again later."
+                        ) from None
+                    raise AuthenticationError(
+                        "Google OAuth refresh token is expired or revoked. "
+                        "Please re-authenticate."
+                    ) from None
+                self._save_credentials(creds)
+            else:
+                raise AuthenticationError(
+                    "Stored Google OAuth credentials are invalid and have no refresh token. "
+                    "Please re-authenticate."
+                )
+
+        return creds
 
     def _run_authorization_flow(self) -> Credentials:
         """
@@ -162,7 +228,7 @@ class OAuthFlowHelper:
 
     def _save_credentials(self, creds: Credentials) -> None:
         """
-        Save credentials to cache file.
+        Atomically save credentials to cache file with owner-only permissions.
 
         Creates parent directories if needed.
         Credentials are saved in JSON format for reload.
@@ -171,11 +237,34 @@ class OAuthFlowHelper:
             creds: Credentials to save
         """
         # Create parent directories if needed
-        self.credentials_cache_path.parent.mkdir(parents=True, exist_ok=True)
+        target = self.credentials_cache_path
+        target.parent.mkdir(parents=True, exist_ok=True)
 
-        # Save credentials to JSON
-        with open(self.credentials_cache_path, "w") as f:
-            f.write(creds.to_json())
+        tmp_path: Optional[Path] = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=target.parent,
+                prefix=f".{target.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as tmp_file:
+                tmp_path = Path(tmp_file.name)
+                tmp_file.write(creds.to_json())
+                tmp_file.flush()
+                os.fsync(tmp_file.fileno())
+
+            if os.name == "nt":
+                _restrict_windows_permissions(tmp_path)
+            else:
+                os.chmod(tmp_path, 0o600)
+
+            os.replace(tmp_path, target)
+            tmp_path = None
+        finally:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
 
     def clear_cached_credentials(self) -> None:
         """

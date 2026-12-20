@@ -70,3 +70,14 @@ def test_legacy_jarvis_home_dir_allowed_when_friday_dir_exists():
 
     settings = Settings()
     assert settings.friday_env == "development"
+
+
+def test_local_timezone_default_and_validation(monkeypatch):
+    assert Settings().local_timezone == "Asia/Kolkata"
+
+    monkeypatch.setenv("LOCAL_TIMEZONE", "America/New_York")
+    assert Settings().local_timezone == "America/New_York"
+
+    monkeypatch.setenv("LOCAL_TIMEZONE", "Not/A_Real_Zone")
+    with pytest.raises(ValidationError, match="Invalid IANA timezone"):
+        Settings()

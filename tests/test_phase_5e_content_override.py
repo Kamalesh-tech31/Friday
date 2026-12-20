@@ -1004,3 +1004,249 @@ class TestRealWorldExamples:
 
         assert result.priority == "LOW"
         assert result.display_mode == "COUNT_ONLY"
+
+
+class TestDeadlineTimezoneConversion:
+    """Verify naive email-body deadline text uses configured local timezone then converts to UTC."""
+
+    def test_naive_body_deadline_uses_default_asia_kolkata_then_converts_to_utc(self):
+        from datetime import timezone
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_utc = datetime(2026, 8, 16, 10, 0, 0, tzinfo=timezone.utc)
+        context = PriorityContext(now=now_utc)
+        result = DeadlineDetector().detect(
+            subject="Assignment deadline",
+            body_text="Action required: submit by August 17 18:00",
+            context=context,
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 8, 17, 12, 30, 0, tzinfo=timezone.utc)
+
+    def test_naive_body_deadline_respects_configured_local_timezone_env(self, monkeypatch):
+        from datetime import timezone
+        from friday.config.settings import get_settings
+        from friday.services.deadline_detector import DeadlineDetector
+
+        monkeypatch.setenv("LOCAL_TIMEZONE", "America/New_York")
+        get_settings.cache_clear()
+
+        now_utc = datetime(2026, 8, 16, 10, 0, 0, tzinfo=timezone.utc)
+        context = PriorityContext(now=now_utc)
+        result = DeadlineDetector().detect(
+            subject="Assignment deadline",
+            body_text="Action required: submit by August 17 18:00",
+            context=context,
+        )
+
+        assert result.detected is True
+        # 2026-08-17 18:00 EDT (UTC-4) == 2026-08-17 22:00 UTC
+        assert result.deadline_at == datetime(2026, 8, 17, 22, 0, 0, tzinfo=timezone.utc)
+
+    def test_explicit_context_timezone_overrides_settings_default(self):
+        from datetime import timezone
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_utc = datetime(2026, 8, 16, 10, 0, 0, tzinfo=timezone.utc)
+        context = PriorityContext(now=now_utc, timezone="UTC")
+        result = DeadlineDetector().detect(
+            subject="Assignment deadline",
+            body_text="Action required: submit by August 17 18:00",
+            context=context,
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 8, 17, 18, 0, 0, tzinfo=timezone.utc)
+
+    def test_today_deadline_uses_local_day_boundary_in_asia_kolkata(self):
+        from datetime import timezone
+        from friday.services.deadline_detector import DeadlineDetector
+
+        # 2026-08-16 20:00 UTC == 2026-08-17 01:30 IST
+        now_utc = datetime(2026, 8, 16, 20, 0, 0, tzinfo=timezone.utc)
+        context = PriorityContext(now=now_utc)
+        result = DeadlineDetector().detect(
+            subject="Due today",
+            body_text="Action required: submit today",
+            context=context,
+        )
+
+        assert result.detected is True
+        # 2026-08-17 23:59:59 IST == 2026-08-17 18:29:59 UTC
+        assert result.deadline_at == datetime(2026, 8, 17, 18, 29, 59, tzinfo=timezone.utc)
+
+    def test_clock_time_deadline_uses_asia_kolkata_then_converts_to_utc(self):
+        from datetime import timezone
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_utc = datetime(2026, 8, 16, 5, 0, 0, tzinfo=timezone.utc)
+        context = PriorityContext(now=now_utc)
+        result = DeadlineDetector().detect(
+            subject="Due soon",
+            body_text="Action required: submit by 6 PM",
+            context=context,
+        )
+
+        assert result.detected is True
+        # 2026-08-16 18:00:00 IST == 2026-08-16 12:30:00 UTC
+        assert result.deadline_at == datetime(2026, 8, 16, 12, 30, 0, tzinfo=timezone.utc)
+
+    def test_content_override_handles_mixed_naive_and_offset_datetimes(self):
+        from datetime import timedelta, timezone
+
+        now_ist = datetime(2026, 8, 16, 15, 30, 0, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+        context = PriorityContext(now=now_ist)
+        # 2026-08-17 18:00 IST == 2026-08-17 12:30 UTC (26.5h away -> CRITICAL)
+        deadline_info = DeadlineInfo(
+            detected=True,
+            deadline_at=datetime(2026, 8, 17, 12, 30, 0),  # naive -> treated as UTC
+            keyword="due",
+        )
+        result = ContentOverride()._classify_by_deadline(deadline_info, context)
+        assert result.priority == "CRITICAL"
+
+    def test_tomorrow_with_5_pm_ist_converts_to_utc(self):
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_ist = datetime(2026, 12, 20, 9, 32, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+        result = DeadlineDetector().detect(
+            subject="",
+            body_text="submit by 5 PM tomorrow",
+            context=PriorityContext(now=now_ist),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 12, 21, 11, 30, 0, tzinfo=ZoneInfo("UTC"))
+
+    def test_tomorrow_by_930_am_word_order(self):
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_ist = datetime(2026, 12, 20, 9, 32, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+        result = DeadlineDetector().detect(
+            subject="Deadline",
+            body_text="tomorrow by 9:30 AM",
+            context=PriorityContext(now=now_ist),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 12, 21, 4, 0, 0, tzinfo=ZoneInfo("UTC"))
+
+    def test_today_at_1700_24h_format(self):
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_ist = datetime(2026, 12, 20, 9, 32, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+        result = DeadlineDetector().detect(
+            subject="Deadline",
+            body_text="today at 17:00",
+            context=PriorityContext(now=now_ist),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 12, 20, 11, 30, 0, tzinfo=ZoneInfo("UTC"))
+
+    def test_due_tomorrow_without_clock_time_stays_235959_local(self):
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_ist = datetime(2026, 12, 20, 9, 32, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+        result = DeadlineDetector().detect(
+            subject="",
+            body_text="due tomorrow",
+            context=PriorityContext(now=now_ist),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 12, 21, 18, 29, 59, tzinfo=ZoneInfo("UTC"))
+
+    def test_midnight_ist_rollover_computes_tomorrow_in_local_date(self):
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        ist = ZoneInfo("Asia/Kolkata")
+        utc = ZoneInfo("UTC")
+        detector = DeadlineDetector()
+
+        before_midnight_ist = datetime(2026, 12, 20, 23, 50, 0, tzinfo=ist)  # 18:20 UTC
+        res_before = detector.detect(
+            subject="",
+            body_text="submit by 9 AM tomorrow",
+            context=PriorityContext(now=before_midnight_ist),
+        )
+        assert res_before.deadline_at == datetime(2026, 12, 21, 3, 30, 0, tzinfo=utc)
+
+        after_midnight_ist = datetime(2026, 12, 21, 0, 10, 0, tzinfo=ist)  # 18:40 UTC (Dec 20 UTC)
+        res_after = detector.detect(
+            subject="",
+            body_text="submit by 9 AM tomorrow",
+            context=PriorityContext(now=after_midnight_ist),
+        )
+        assert res_after.deadline_at == datetime(2026, 12, 22, 3, 30, 0, tzinfo=utc)
+
+    def test_tomorrow_bare_number_does_not_match_as_clock_time(self):
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_ist = datetime(2026, 12, 20, 9, 32, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+        result = DeadlineDetector().detect(
+            subject="",
+            body_text="due tomorrow, 5 assignments pending",
+            context=PriorityContext(now=now_ist),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 12, 21, 18, 29, 59, tzinfo=ZoneInfo("UTC"))
+
+    @pytest.mark.parametrize(
+        ("phrase", "expected_utc"),
+        [
+            ("tomorrow at 12 AM", datetime(2026, 12, 20, 18, 30, 0)),
+            ("tomorrow at 12 PM", datetime(2026, 12, 21, 6, 30, 0)),
+        ],
+    )
+    def test_tomorrow_12am_and_12pm_hours(self, phrase, expected_utc):
+        from datetime import timezone
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_ist = datetime(2026, 12, 20, 9, 32, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+        result = DeadlineDetector().detect(
+            subject="Deadline",
+            body_text=phrase,
+            context=PriorityContext(now=now_ist),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == expected_utc.replace(tzinfo=timezone.utc)
+
+    @pytest.mark.parametrize("phrase", ["tomorrow at 25:00", "tomorrow at 13 PM"])
+    def test_tomorrow_out_of_range_clock_time_falls_back_to_235959_local(self, phrase):
+        from zoneinfo import ZoneInfo
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_ist = datetime(2026, 12, 20, 9, 32, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+        result = DeadlineDetector().detect(
+            subject="Deadline",
+            body_text=phrase,
+            context=PriorityContext(now=now_ist),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 12, 21, 18, 29, 59, tzinfo=ZoneInfo("UTC"))
+
+    def test_tomorrow_clock_time_respects_explicit_context_timezone(self):
+        from datetime import timezone
+        from friday.services.deadline_detector import DeadlineDetector
+
+        now_utc = datetime(2026, 12, 20, 4, 2, 0, tzinfo=timezone.utc)
+        result = DeadlineDetector().detect(
+            subject="",
+            body_text="submit by 5 PM tomorrow",
+            context=PriorityContext(now=now_utc, timezone="UTC"),
+        )
+
+        assert result.detected is True
+        assert result.deadline_at == datetime(2026, 12, 21, 17, 0, 0, tzinfo=timezone.utc)

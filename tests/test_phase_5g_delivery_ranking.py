@@ -154,3 +154,31 @@ class TestPhase5GDeliveryRanking:
         assert [email.email_id for email in ranked] == ["classified-1"]
         assert ranked[0].final_priority == "HIGH"
         assert ranked[0].display_mode == "INDIVIDUAL"
+
+    def test_utc_max_sentinel_and_mixed_deadline_timezones_rank_without_type_error(self):
+        from datetime import timedelta, timezone
+
+        no_deadline = make_email("no-deadline", "HIGH")
+        ist_deadline = Email(
+            email_id="ist-earlier",
+            timestamp=datetime(2026, 8, 16, 9, 0, 0, tzinfo=timezone.utc),
+            final_priority="HIGH",
+            display_mode="INDIVIDUAL",
+            deadline_info=DeadlineInfo(
+                detected=True,
+                # 17:00 IST == 11:30 UTC (earlier than 12:00 UTC)
+                deadline_at=datetime(2026, 8, 17, 17, 0, 0, tzinfo=timezone(timedelta(hours=5, minutes=30))),
+            ),
+        )
+        utc_deadline = make_email(
+            "utc-later",
+            "HIGH",
+            deadline_detected=True,
+            deadline=datetime(2026, 8, 17, 12, 0, 0, tzinfo=timezone.utc),
+        )
+
+        service = EmailRankingService()
+        assert service._deadline_sort_value(no_deadline) == datetime.max.replace(tzinfo=timezone.utc)
+
+        ranked, _ = service.rank_for_delivery([no_deadline, utc_deadline, ist_deadline])
+        assert [email.email_id for email in ranked] == ["ist-earlier", "utc-later", "no-deadline"]

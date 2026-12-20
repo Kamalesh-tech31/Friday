@@ -4,17 +4,17 @@ Tests for the deterministic Router.
 
 import pytest
 
-from friday.schemas.plan import PlanStep
+from friday.schemas.plan import PlanStep, StepKind, StepType
 from friday.services.router import route_step
 
 
 def test_router_mock_action():
-    """Router maps action step with mock kind to mock_action tool."""
+    """Router maps action step with action_request kind to mock_action tool."""
     step = PlanStep(
         step_id="step_1",
         description="Mock an action",
         step_type="action",
-        details={"kind": "mock"},
+        details={"kind": "action_request"},
     )
 
     decision = route_step(step)
@@ -90,11 +90,27 @@ def test_router_deterministic():
         step_id="step_1",
         description="Action",
         step_type="action",
-        details={"kind": "mock"},
+        details={"kind": "action_request"},
     )
 
     decision1 = route_step(step)
     decision2 = route_step(step)
 
+    assert decision1.target == "mock_action"
     assert decision1.target == decision2.target
     assert decision1.kind == decision2.kind
+
+
+def test_router_uses_shared_step_enums():
+    """Router matches shared StepType and StepKind enum values."""
+    step = PlanStep(
+        step_id="step_1",
+        description="Action",
+        step_type=StepType.ACTION,
+        details={"kind": StepKind.ACTION_REQUEST},
+    )
+
+    decision = route_step(step)
+
+    assert decision.kind == "tool"
+    assert decision.target == "mock_action"

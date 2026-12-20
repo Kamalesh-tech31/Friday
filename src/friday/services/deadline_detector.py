@@ -16,10 +16,12 @@ Proximity rule: date/time must be within ~15 words of action keyword.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
-from friday.schemas.deadline import DeadlineInfo, PriorityContext
+from friday.config.settings import get_settings
+from friday.schemas.deadline import DeadlineInfo, PriorityContext, ensure_utc
 
 
 class DeadlineDetector:
@@ -110,37 +112,75 @@ class DeadlineDetector:
 
         return DeadlineInfo(detected=False)
 
+    def __init__(self, local_timezone: Optional[str] = None):
+        self._local_timezone = local_timezone
+
+    def _resolve_timezone(self, context: PriorityContext) -> ZoneInfo:
+        """Resolve timezone for naive deadline text in email bodies.
+
+        Explicitly set ``context.timezone`` wins; otherwise falls back to
+        ``self._local_timezone`` or ``Settings.local_timezone`` (default
+        ``"Asia/Kolkata"``).
+        """
+        if "timezone" in context.model_fields_set:
+            tz_name = context.timezone
+        elif self._local_timezone is not None:
+            tz_name = self._local_timezone
+        else:
+            tz_name = get_settings().local_timezone
+        return ZoneInfo(tz_name)
+
     def _parse_deadline_from_window(
         self, window: str, context: PriorityContext
     ) -> Optional[datetime]:
         """
         Parse a deadline from a text window.
 
-        Tries multiple date/time patterns in order.
-        Returns first matching deadline or None.
+        Naive dates/times are interpreted in the resolved local timezone and
+        converted to timezone-aware UTC.
         """
         window_lower = window.lower()
+        now_utc = ensure_utc(context.now)
+        local_tz = self._resolve_timezone(context)
+        local_now = now_utc.astimezone(local_tz)
 
         # Try relative dates first (today, tomorrow)
-        if "today" in window_lower:
-            return context.now.replace(hour=23, minute=59, second=59)
-
-        if "tomorrow" in window_lower:
-            return (context.now + timedelta(days=1)).replace(
-                hour=23, minute=59, second=59
-            )
+        if "today" in window_lower or "tomorrow" in window_lower:
+            offset_days = 0 if "today" in window_lower else 1
+            target_date = local_now.date() + timedelta(days=offset_days)
+            hm = self._extract_clock_hm(window_lower)
+            if hm is not None:
+                hour, minute = hm
+                return datetime(
+                    target_date.year,
+                    target_date.month,
+                    target_date.day,
+                    hour,
+                    minute,
+                    0,
+                    tzinfo=local_tz,
+                ).astimezone(timezone.utc)
+            return datetime(
+                target_date.year,
+                target_date.month,
+                target_date.day,
+                23,
+                59,
+                59,
+                tzinfo=local_tz,
+            ).astimezone(timezone.utc)
 
         # Try day count patterns: "2 days", "1 day", "12 days"
         day_match = re.search(r"(\d+)\s*days?", window_lower)
         if day_match:
             days = int(day_match.group(1))
-            return context.now + timedelta(days=days)
+            return now_utc + timedelta(days=days)
 
         # Try hour count patterns: "6 hours", "2 hours"
         hour_match = re.search(r"(\d+)\s*hours?", window_lower)
         if hour_match:
             hours = int(hour_match.group(1))
-            return context.now + timedelta(hours=hours)
+            return now_utc + timedelta(hours=hours)
 
         # Try specific date patterns (with optional time)
         deadline = self._parse_specific_date_with_time(window, context)
@@ -157,9 +197,10 @@ class DeadlineDetector:
     def _parse_specific_date(
         self, window: str, context: PriorityContext
     ) -> Optional[datetime]:
-        """Parse specific date patterns."""
+        """Parse specific date patterns in local timezone and convert to UTC."""
         window_lower = window.lower()
-        current_year = context.now.year
+        local_tz = self._resolve_timezone(context)
+        current_year = ensure_utc(context.now).astimezone(local_tz).year
 
         # Months map
         months_map = {
@@ -186,7 +227,9 @@ class DeadlineDetector:
                         elif am_pm == "am" and hour == 12:
                             hour = 0
 
-                    return datetime(current_year, month_num, day, hour, minute, 0)
+                    return datetime(
+                        current_year, month_num, day, hour, minute, 0, tzinfo=local_tz
+                    ).astimezone(timezone.utc)
                 except ValueError:
                     pass
 
@@ -196,7 +239,9 @@ class DeadlineDetector:
             if match:
                 try:
                     day = int(match.group(1))
-                    return datetime(current_year, month_num, day, 23, 59, 59)
+                    return datetime(
+                        current_year, month_num, day, 23, 59, 59, tzinfo=local_tz
+                    ).astimezone(timezone.utc)
                 except ValueError:
                     pass
 
@@ -206,7 +251,9 @@ class DeadlineDetector:
             if match:
                 try:
                     day = int(match.group(1))
-                    return datetime(current_year, month_num, day, 23, 59, 59)
+                    return datetime(
+                        current_year, month_num, day, 23, 59, 59, tzinfo=local_tz
+                    ).astimezone(timezone.utc)
                 except ValueError:
                     pass
 
@@ -219,14 +266,18 @@ class DeadlineDetector:
             # Try DD/MM first (European format)
             if part1 <= 31 and part2 <= 12:
                 try:
-                    return datetime(current_year, part2, part1, 23, 59, 59)
+                    return datetime(
+                        current_year, part2, part1, 23, 59, 59, tzinfo=local_tz
+                    ).astimezone(timezone.utc)
                 except ValueError:
                     pass
 
             # Try MM/DD (American format)
             if part2 <= 31 and part1 <= 12:
                 try:
-                    return datetime(current_year, part1, part2, 23, 59, 59)
+                    return datetime(
+                        current_year, part1, part2, 23, 59, 59, tzinfo=local_tz
+                    ).astimezone(timezone.utc)
                 except ValueError:
                     pass
 
@@ -240,44 +291,50 @@ class DeadlineDetector:
         # This method maintains compatibility
         return self._parse_specific_date(window, context)
 
-    def _parse_clock_time(
-        self, window: str, context: PriorityContext
-    ) -> Optional[datetime]:
-        """Parse clock time patterns like 6 PM, 18:00, 10:30 AM."""
-        window_lower = window.lower()
-
-        # Pattern: "6 PM", "6PM", "6 am", "6am" (12-hour format)
+    @staticmethod
+    def _extract_clock_hm(window_lower: str) -> Optional[tuple[int, int]]:
+        """Extract (hour, minute) from an explicit AM/PM or HH:MM clock expression."""
+        # Pattern: "6 PM", "6PM", "9:30 am", "12 AM" (12-hour format)
         clock_12h = re.search(
-            r"(\d{1,2})\s*(?::(\d{2}))?\s*(am|pm)",
-            window_lower
+            r"\b(\d{1,2})\s*(?::(\d{2}))?\s*(am|pm)\b",
+            window_lower,
         )
         if clock_12h:
             hour = int(clock_12h.group(1))
             minute = int(clock_12h.group(2)) if clock_12h.group(2) else 0
             am_pm = clock_12h.group(3)
 
-            if am_pm == "pm" and hour != 12:
-                hour += 12
-            elif am_pm == "am" and hour == 12:
-                hour = 0
+            if 1 <= hour <= 12 and 0 <= minute <= 59:
+                if am_pm == "pm" and hour != 12:
+                    hour += 12
+                elif am_pm == "am" and hour == 12:
+                    hour = 0
+                return (hour, minute)
+            return None
 
-            try:
-                return context.now.replace(hour=hour, minute=minute, second=0)
-            except ValueError:
-                pass
-
-        # Pattern: "18:00", "18:30" (24-hour format)
-        clock_24h = re.search(r"(\d{1,2}):(\d{2})", window_lower)
+        # Pattern: "18:00", "17:00" (24-hour format with colon)
+        clock_24h = re.search(r"\b(\d{1,2}):(\d{2})\b", window_lower)
         if clock_24h:
             hour = int(clock_24h.group(1))
             minute = int(clock_24h.group(2))
-
-            try:
-                return context.now.replace(hour=hour, minute=minute, second=0)
-            except ValueError:
-                pass
+            if 0 <= hour <= 23 and 0 <= minute <= 59:
+                return (hour, minute)
 
         return None
+
+    def _parse_clock_time(
+        self, window: str, context: PriorityContext
+    ) -> Optional[datetime]:
+        """Parse clock time patterns like 6 PM, 18:00, 10:30 AM in local timezone."""
+        hm = self._extract_clock_hm(window.lower())
+        if hm is None:
+            return None
+
+        local_tz = self._resolve_timezone(context)
+        local_now = ensure_utc(context.now).astimezone(local_tz)
+        return local_now.replace(
+            hour=hm[0], minute=hm[1], second=0
+        ).astimezone(timezone.utc)
 
     def detect_in_window(
         self,

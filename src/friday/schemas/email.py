@@ -3,7 +3,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from friday.schemas.deadline import DeadlineInfo
+from friday.schemas.deadline import DeadlineInfo, UtcDatetime
 
 
 class Email(BaseModel):
@@ -21,7 +21,7 @@ class Email(BaseModel):
     body_text: str = ""
     snippet: str = ""
 
-    timestamp: datetime
+    timestamp: UtcDatetime
     is_read: bool = False
     labels: list[str] = []
 
@@ -34,8 +34,5 @@ class Email(BaseModel):
     status: Optional[str] = None
     display_mode: Optional[str] = None
     confidence_factors: list[str] = []
-    deadline_info: Optional["DeadlineInfo"] = None
+    deadline_info: Optional[DeadlineInfo] = None
     escalation_reason: Optional[str] = None
-
-
-Email.model_rebuild()

@@ -84,12 +84,12 @@ class TestEmailReadRouting:
 
     def test_existing_routing_still_works(self):
         """Existing routing rules continue to work."""
-        # Mock action
+        # Action request
         step_mock_action = PlanStep(
             step_id="step_1",
-            description="Mock action",
+            description="Action request",
             step_type="action",
-            details={"kind": "mock"},
+            details={"kind": "action_request"},
         )
 
         decision = route_step(step_mock_action)

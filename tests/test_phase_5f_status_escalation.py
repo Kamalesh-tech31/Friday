@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -10,7 +10,7 @@ from friday.services.status_store import InMemoryStatusStore
 
 class TestPhase5FStatusTracking:
     def test_new_email_receives_new_status(self):
-        now = datetime(2026, 8, 16, 9, 0, 0)
+        now = datetime(2026, 8, 16, 9, 0, 0, tzinfo=timezone.utc)
         email = Email(
             email_id="new-001",
             timestamp=now,
@@ -36,8 +36,8 @@ class TestPhase5FStatusTracking:
         assert status.first_seen_at == now
 
     def test_existing_unresolved_email_becomes_seen_carried_over(self):
-        t1 = datetime(2026, 8, 15, 9, 0, 0)
-        t2 = datetime(2026, 8, 16, 9, 0, 0)
+        t1 = datetime(2026, 8, 15, 9, 0, 0, tzinfo=timezone.utc)
+        t2 = datetime(2026, 8, 16, 9, 0, 0, tzinfo=timezone.utc)
         email = Email(
             email_id="carry-001",
             timestamp=t2,
@@ -502,11 +502,40 @@ class TestStatusStoreDirectContract:
             now=datetime(2026, 8, 15, 9, 0, 0),
         )
 
-        updated = store.mark_resolved("store-003", datetime(2026, 8, 16, 9, 0, 0))
+        updated = store.mark_resolved("store-003", datetime(2026, 8, 16, 9, 0, 0, tzinfo=timezone.utc))
 
         assert updated is not None
         assert updated.status == "RESOLVED"
-        assert updated.resolved_at == datetime(2026, 8, 16, 9, 0, 0)
+        assert updated.resolved_at == datetime(2026, 8, 16, 9, 0, 0, tzinfo=timezone.utc)
+
+    def test_status_escalation_handles_mixed_naive_and_offset_datetimes(self):
+        store = InMemoryStatusStore()
+        email = Email(
+            email_id="mixed-tz-001",
+            timestamp=datetime(2026, 8, 15, 9, 0, 0),
+            subject="VIP follow-up",
+            body_text="Still pending",
+        )
+        t1_naive = datetime(2026, 8, 14, 9, 0, 0)
+        store.upsert(email.email_id, "NEW", t1_naive, "HIGH", t1_naive)
+        t2_offset = datetime(2026, 8, 16, 15, 0, 0, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+
+        final_priority, reason = step_four_status_and_escalation(
+            email=email,
+            baseline_priority="HIGH",
+            current_priority="MEDIUM",
+            context=PriorityContext(now=t2_offset),
+            status_store=store,
+        )
+
+        status = store.get(email.email_id)
+        assert final_priority == "HIGH"
+        assert reason is not None
+        assert status is not None
+        assert status.first_seen_at.utcoffset() == timedelta(0)
+        assert status.last_seen_at.utcoffset() == timedelta(0)
+        assert status.escalated_at is not None
+        assert status.escalated_at.utcoffset() == timedelta(0)
 
     def test_missing_email_id_returns_none(self):
         store = InMemoryStatusStore()
